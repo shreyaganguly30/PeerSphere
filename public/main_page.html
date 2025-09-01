@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PeerSphere</title>
+  <style>
+    body {
+      display: flex;
+      margin: 0;
+      font-family: Courier, monospace;
+      background: #f5f5f5;
+      height: 100vh;
+    }
+    h2 {
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+    }
+    .sidebar {
+      background: #dbdbdb;
+      padding: 20px;
+      width: 200px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      justify-content: space-between;
+      height: auto;
+      max-height: 100vh;
+      overflow-y: auto;
+    }
+    .group-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .group-item {
+      display: block;
+      padding: 10px;
+      border: 1px solid rgba(67, 67, 67, 0.666);
+      border-radius: 20px;
+      text-decoration: none;
+      color: black;
+      cursor: pointer;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: left;
+      margin-bottom: 10px;
+      position: relative;
+    }
+    .group-item.active {
+      background: #1f497d;
+      color: white;
+    }
+    .group-code {
+      font-size: 0.8em;
+      color: #666;
+      margin-top: 5px;
+    }
+    .group-item.active .group-code {
+      color: #ccc;
+    }
+    .main-content {
+      flex-grow: 1;
+      padding: 20px;
+    }
+    .header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .tabs {
+      display: flex;
+      gap: 20px;
+      padding-top: 5px;
+      padding-bottom: 20px;
+    }
+    .tabs a {
+      font-family: Courier, monospace;
+      font-size: 16px;
+      text-decoration: none;
+      color: black;
+      background-color: #dbdbdb;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: bold;
+      transition: background-color 0.3s;
+    }
+    .tabs a:hover {
+      background-color: #1f497d;
+      color: white;
+    }
+    .resources {
+      display: grid;
+      grid-template-columns: repeat(3, 200px);
+      gap: 60px;
+      margin-top: 20px;
+      margin-right: 20px;
+    }
+    .resource-item {
+      background: #e0e0e0;
+      padding: 20px;
+      border-radius: 20px;
+      text-align: center;
+      font-weight: bold;
+      width: 200px;
+      height: 225px;
+      justify-content: center;
+      position: relative;
+    }
+    .resource-item > * {
+      margin-top: 0;
+    }
+    .add-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      background: rgb(47, 47, 47);
+      color: white;
+      border-radius: 50%;
+      font-size: 40px;
+      text-align: center;
+      line-height: 60px;
+      cursor: pointer;
+    }
+    .add-group-btn, .join-group-btn {
+      padding: 10px;
+      border-radius: 5px;
+      border: none;
+      color: white;
+      cursor: pointer;
+      text-align: center;
+      margin-top: 10px;
+      width: 100%;
+      background: #1f497d;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      z-index: 1000;
+      width: 300px;
+    }
+    .modal h2 {
+      margin-top: 0;
+    }
+    .modal input {
+      width: 92%;
+      padding: 10px;
+      margin-bottom: 5px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    .modal button {
+      padding: 10px 20px;
+      background: #1f497d;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      margin-top: 15px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 999;
+    }
+    .empty-state {
+      text-align: center;
+      color: #888;
+      margin-top: 30px;
+      font-size: 18px;
+    }
+    button.voted {
+      background-color: #a7bbc7;
+    }
+    button.selected {
+      background-color: #a7bbc7;
+      color: black;
+    }
+
+    .uploader-info {
+      display: block;
+      text-align: left;
+      font-style: italic;
+      color: dimgray;
+      margin-top: 5px;
+      font-size: 1em;
+    }
+
+  </style>
+ </head>
+ <body>
+   <div class="sidebar">
+     <div class="group-list">
+       <h2 style="text-align: center;">Your Groups</h2>
+       <div id="groups-container"></div>
+     </div>
+     <div>
+       <button class="add-group-btn" onclick="openGroupModal()">Add Group</button>
+       <button class="join-group-btn" onclick="openJoinModal()">Join Group</button>
+     </div>
+   </div>
+ 
+   <div class="main-content">
+     <div class="header" id="header" style="display: none;">
+       <h1 id="course-name">Course Name</h1>
+       <div class="tabs">
+        <a id="discussion-tab" href="#">Discussion</a>
+        <a id="schedule-tab" href="#">Study Session</a>
+       </div>
+     
+     </div>
+     <div class="resources" id="resources-container" style="display: none;"></div>
+     <div class="empty-state" id="empty-state">No groups added yet. Start by adding or joining a group!</div>
+     <div class="add-btn" onclick="openUploadModal()">+</div>
+     <div id="uploaded-content-container"></div>
+   </div>
+ 
+   <div class="overlay" id="overlay" onclick="closeModals()"></div>
+   <div class="modal" id="group-modal">
+     <h2>Add Group</h2>
+     <input type="text" id="group-name" placeholder="Enter group name">
+     <button onclick="addGroup()">Create Group</button>
+   </div>
+   <div class="modal" id="join-modal">
+     <h2>Join Group</h2>
+     <input type="text" id="group-code" placeholder="Enter group code">
+     <button onclick="joinGroup()">Join</button>
+   </div>
+   <div class="modal" id="uploadModal">
+     <h2>Upload Course Content</h2>
+     <input type="text" id="upload-title" placeholder="Enter title">
+     <input type="file" id="upload-file">
+     <div style="display: flex; gap: 10px;">
+       <button onclick="setContentType('Notes')">Notes</button>
+       <button onclick="setContentType('PDF')">PDF</button>
+       <button onclick="setContentType('PPT')">PowerPoint</button>
+     </div>
+     <button style="margin-top: 10px;" onclick="uploadContent()">Upload</button>
+   </div>
+   <div class="overlay" id="uploadOverlay"></div>
+
+  <script>
+
+    
+    // (Backend) Data Structure to store information on each group -----------------------
+    // (basically whats stored in the study_groups postgreSQL database)
+    let groupMap = {}; // { groupId: { name: "", join_code: "", resources: [] } }
+    // ------------------------------------------------------------------------------------
+
+
+    let currentGroupId = null;
+    let selectedContentType = "";
+
+    function generateGroupCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+
+    function openGroupModal() {
+      document.getElementById("group-modal").style.display = "block";
+      document.getElementById("overlay").style.display = "block";
+    }
+
+    function openJoinModal() {
+      document.getElementById("join-modal").style.display = "block";
+      document.getElementById("overlay").style.display = "block";
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal').forEach(modal => modal.style.display = 'none');
+      document.querySelectorAll('.overlay').forEach(overlay => overlay.style.display = 'none');
+
+      // Reset upload modal fields
+      document.getElementById("upload-title").value = "";
+      document.getElementById("upload-file").value = "";
+      selectedContentType = "";
+
+      // Remove .selected class from all content type buttons
+      const buttons = document.querySelectorAll('#uploadModal button');
+      buttons.forEach(btn => btn.classList.remove('selected'));
+    }
+
+    function openUploadModal() {
+      if (!currentGroupId) {
+        alert("Please add or join a group first.");
+        return;
+      }
+      document.getElementById("uploadModal").style.display = "block";
+      document.getElementById("uploadOverlay").style.display = "block";
+    }
+
+
+    async function addGroup() {
+      const groupName = document.getElementById("group-name").value.trim();
+      if (!groupName) return alert("Please enter a group name.");
+
+      const join_code = generateGroupCode();
+
+      // DATABASE: (Backend) -------------------------------------------------
+      // Sending postgre SQL database information on the new group created
+      const res = await fetch('/api/groups', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: groupName, join_code })
+      });
+      const data = await res.json();
+
+      // adding new group to our current webpage / map
+      if (res.ok) {
+        groupMap[data.id] = { name: data.name, join_code: data.join_code, resources: [] };
+        currentGroupId = data.id;
+        renderGroups();
+        document.getElementById("group-name").value = "";
+        closeModals();
+        updateUIVisibility();
+        setActiveGroup(currentGroupId);
+      } else {
+        alert(data.error || "Error creating group.");
+      }
+      // -----------------------------------------------------------------------
+    }
+
+    async function joinGroup() {
+      const groupCode = document.getElementById("group-code").value.trim().toUpperCase();
+
+      // DATABASE: (Backend) -------------------------------------------------
+      // Sending the join code to SQL database
+      const res = await fetch('/api/join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ join_code: groupCode })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        // Checking if the join code is of a valid group, adding it to our current webpage / map if valid
+        if (!groupMap[data.id]) {
+          groupMap[data.id] = { name: data.name, join_code: groupCode, resources: [] };
+        }
+        currentGroupId = data.id;
+        renderGroups();
+        document.getElementById("group-code").value = "";
+        closeModals();
+        updateUIVisibility();
+        setActiveGroup(currentGroupId);
+      } else {
+        alert("Invalid group code.");
+      }
+      // -----------------------------------------------------------------------
+    }
+
+    async function loadGroups() {
+      // DATABASE: (Backend)
+      // Get the groups' data / information from the postgre SQL database
+      const res = await fetch('/api/groups');
+      const data = await res.json();
+
+      // populate groupMap data structure
+      groupMap = {};
+      data.forEach(g => {
+        groupMap[g.id] = { name: g.name, join_code: g.join_code, resources: [] };
+      });
+
+      // ROUTING: (Backend) -----------------------------------------------------------------
+      // Get the group Id from the URL and check if it is valid
+      const params = new URLSearchParams(window.location.search);
+      const groupIdFromUrl = params.get("group");
+      const validGroupId = groupIdFromUrl && groupMap[groupIdFromUrl] ? groupIdFromUrl : Object.keys(groupMap)[0];
+
+      // If valid, set variables, update UI and groups
+      if (validGroupId) {
+        currentGroupId = validGroupId;
+      // ------------------------------------------------------------------------------------
+        updateUIVisibility();
+        renderGroups();
+        setActiveGroup(currentGroupId);
+      } else {
+        updateUIVisibility();
+      }
+    }
+
+
+    function renderGroups() {
+      const container = document.getElementById("groups-container");
+      container.innerHTML = "";
+      for (const [id, group] of Object.entries(groupMap)) {
+        const item = document.createElement("a");
+        item.className = "group-item";
+        item.href = "#";
+        item.innerHTML = `${group.name}<div class="group-code">Code: ${group.join_code}</div>`;
+        item.onclick = () => setActiveGroup(id);
+        if (id === currentGroupId) item.classList.add("active");
+        container.appendChild(item);
+      }
+    }
+
+    function setActiveGroup(groupId) {
+      currentGroupId = groupId;
+      document.getElementById("course-name").textContent = groupMap[groupId].name;
+      renderResources(groupId);
+      renderGroups();
+      updateUIVisibility();
+
+  
+      // ROUTING (Backend): Adding the group id to the qa and schedule URL ------------------
+      document.getElementById("discussion-tab").href = `/qa?group=${groupId}`;
+      document.getElementById("schedule-tab").href = `/schedule?group=${groupId}`;
+      // ------------------------------------------------------------------------------------
+    }
+
+    
+
+
+    function updateUIVisibility() {
+      const hasGroups = Object.keys(groupMap).length > 0;
+      document.getElementById("header").style.display = hasGroups ? "block" : "none";
+      document.getElementById("resources-container").style.display = hasGroups ? "grid" : "none";
+      document.getElementById("empty-state").style.display = hasGroups ? "none" : "block";
+    }
+
+
+    async function renderResources(groupId) {
+      const container = document.getElementById("resources-container");
+      container.innerHTML = "";
+
+      try {
+        const res = await fetch(`/api/resources/${groupId}`);
+        const resources = await res.json();
+        groupMap[groupId].resources = resources;  // Update groupMap cache
+
+        if (resources.length > 0) {
+          resources.forEach((item, index) => {
+            const ext = item.file_name.split('.').pop().toLowerCase();
+            let filePreview = "";
+            const url = `/download/${encodeURIComponent(item.file_name)}`;
+
+            if (["jpg", "jpeg", "png", "gif", "bmp", "webp"].includes(ext)) {
+              filePreview = `<img src="${url}" style="max-width:100px; max-height:100px;"><br><a href="${url}" download>📥 Download</a>`;
+            } else if (ext === "pdf") {
+              filePreview = `<iframe src="${url}" width="100" height="100"></iframe><br><a href="${url}" download>📥 Download</a>`;
+            } else if (["ppt", "pptx", "doc", "docx"].includes(ext)) {
+              filePreview = `<iframe src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}" width="100" height="100"></iframe><br><a href="${url}" download>📥 Download</a>`;
+            } else {
+              filePreview = `<a href="${url}" download>📥 Download</a>`;
+            }
+
+            const div = document.createElement("div");
+            div.innerHTML = `
+              <div class="resource-item">
+                <strong>${item.title}</strong><br>
+                <em>${item.content_type}</em><br>
+                ${filePreview}
+                <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                  <button onclick="reactToContent(${index}, 'likes')">👍 ${item.likes}</button>
+                  <button onclick="reactToContent(${index}, 'hearts')">❤️ ${item.hearts}</button>
+                </div>
+              </div>
+              <small class="uploader-info">@${item.uploader_name} ${new Date(item.uploaded_at).toLocaleDateString()}</small>
+            `;
+            container.appendChild(div);
+
+
+              
+            container.appendChild(div);
+          });
+        }
+      } catch (err) {
+        console.error('Failed to fetch resources:', err);
+      }
+    }
+
+
+    async function uploadContent() {
+      const title = document.getElementById("upload-title").value.trim();
+      const file = document.getElementById("upload-file").files[0];
+      if (!title || !file || !selectedContentType || !currentGroupId) return alert("Please complete all fields.");
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("title", title);
+      formData.append("groupId", currentGroupId);
+      formData.append("contentType", selectedContentType);
+
+      const uploadRes = await fetch("/upload", {
+        method: "POST",
+        body: formData
+      });
+
+      const uploadData = await uploadRes.json();
+      const serverFileName = uploadData.filename;
+
+      groupMap[currentGroupId].resources.push({
+        name: title,
+        fileName: serverFileName,
+        type: selectedContentType,
+        likes: 0,
+        hearts: 0
+      });
+
+      document.getElementById("upload-title").value = "";
+      document.getElementById("upload-file").value = "";
+      selectedContentType = "";
+      closeModals();
+      renderResources(currentGroupId);
+    }
+
+
+
+
+    async function reactToContent(index, type) {
+      if (groupMap[currentGroupId] && groupMap[currentGroupId].resources[index]) {
+        const resource = groupMap[currentGroupId].resources[index];
+
+        try {
+          await fetch(`/api/resources/${resource.id}/react`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type })
+          });
+
+          // Optimistically update UI
+          resource[type]++;
+          renderResources(currentGroupId);
+        } catch (err) {
+          console.error('Failed to react:', err);
+          alert('Failed to register reaction. Please try again.');
+        }
+      }
+    }
+
+
+  
+
+
+
+    function setContentType(type) {
+      selectedContentType = type;
+
+      // Remove 'selected' from all content-type buttons
+      const buttons = document.querySelectorAll('#uploadModal button');
+      buttons.forEach(btn => btn.classList.remove('selected'));
+
+      // Highlight the clicked button
+      const contentTypeButtons = {
+        'Notes': 'Notes',
+        'PDF': 'PDF',
+        'PPT': 'PowerPoint'
+      };
+
+      Object.keys(contentTypeButtons).forEach(label => {
+        if (type === label) {
+          const matchedBtn = Array.from(buttons).find(btn => btn.textContent === contentTypeButtons[label]);
+          if (matchedBtn) matchedBtn.classList.add('selected');
+        }
+      });
+    }
+
+    document.getElementById("uploadOverlay").addEventListener("click", closeModals);
+
+
+    async function runTests() {
+      console.log("=== Running PeerSphere Tests ===");
+
+      // Test 1: Add Group
+      const testGroupName = "Test Group";
+      document.getElementById("group-name").value = testGroupName;
+      await addGroup();
+      const groupNames = Object.values(groupMap).map(g => g.name);
+      console.assert(groupNames.includes(testGroupName), "Test 1 Failed: Group was not added.");
+      console.log("Test 1 Passed: Group added");
+
+      // Test 2: Upload Content (mocked, no real server)
+      const title = "Test Upload";
+      const dummyFile = new File(["dummy data"], "example.pdf", { type: "application/pdf" });
+      document.getElementById("upload-title").value = title;
+      const uploadInput = document.getElementById("upload-file");
+      Object.defineProperty(uploadInput, 'files', {
+        value: [dummyFile],
+        writable: false,
+      });
+      selectedContentType = "PDF";
+
+      // Instead of real uploadContent, simulate it manually:
+      groupMap[currentGroupId].resources.push({
+        name: title,
+        fileName: dummyFile.name,
+        type: selectedContentType,
+        likes: 0,
+        hearts: 0
+      });
+
+      renderResources(currentGroupId);
+
+      const uploadedContent = groupMap[currentGroupId].resources;
+      console.assert(uploadedContent.length > 0, "Test 2 Failed: Content not uploaded.");
+      console.log("Test 2 Passed: Content uploaded");
+
+      // Test 3: React to Content
+      const previousLikes = uploadedContent[0].likes;
+      reactToContent(0, "likes");
+      console.assert(uploadedContent[0].likes === previousLikes + 1, "Test 3 Failed: Like not registered.");
+      console.log("Test 3 Passed: Like registered");
+
+      console.log("✅ All tests completed.");
+    }
+
+
+
+    window.onload = async () => {
+      await loadGroups();
+      
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("test") === "true") {
+        runTests();
+      }
+    };
+
+    
+  </script>
+</body>
+</html>

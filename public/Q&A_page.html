@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q&A Forum</title>
+    <style>
+        body {
+            font-family: Courier, monospace;
+            margin: 0;
+            padding: 0;
+            background: #dbe2ef;
+        }
+        .container {
+            width: 85%;
+            margin: 30px auto;
+            padding: 25px;
+            background-color: #ffffff;
+            border-radius: 20px;
+            border: 1px solid #a3a5a5;
+        }
+        h1, h2, h3, p, button, textarea {
+            font-family: Courier, monospace;
+        }
+        h1 {
+            text-align: center;
+            color: #3f72af;
+            margin-bottom: 30px;
+        }
+        .question-form textarea {
+            width: 97.5%;
+            height: 60px;
+            padding: 12px;
+            margin-top: 2px;
+            border: 1px solid #a3a5a5;
+            border-radius: 10px;
+            resize: vertical;
+        }
+        .answer-form textarea {
+            width: 97.5%;
+            height: 60px;
+            padding: 12px;
+            margin-top: 15px;
+            border: 1px solid #a3a5a5;
+            border-radius: 10px;
+            resize: vertical;
+        }
+        .question-form button, .answer-form button {
+            padding: 10px 20px;
+            background-color: #3f72af;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+        .question-form button:hover, .answer-form button:hover {
+            background-color: #112d4e;
+        }
+        .question-list {
+            margin-top: 40px;
+        }
+        .question-item {
+            background-color: #f1f5f8;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 15px;
+            border: 1px solid #a3a5a5;
+        }
+        .question-item h3 {
+            margin-top: 0;
+            color: #112d4e;
+            font-size: 20px;
+        }
+        .question-item p {
+            margin: 0;
+            color: #555;
+        }
+        .divider {
+            margin: 15px 0;
+            border-top: 1px solid #a3a5a5;
+        }
+        .answer-item {
+            background-color: #fefefe;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 12px;
+            border: 1px solid #a3a5a5;
+        }
+        .vote-buttons {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .vote-buttons button {
+            padding: 5px 10px;
+            margin-right: 8px;
+            background-color: #c9d6df;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .vote-buttons button:hover {
+            background-color: #b1bace;
+        }
+        .vote-buttons button.voted {
+            background-color: steelblue;
+        }
+        .vote-count {
+            margin-left: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+        h2 {
+            color: #3f72af;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <a id="back-link" style="display: inline-block; margin: 20px; font-weight: bold; text-decoration: none; background-color: #1f497d; color: white; padding: 10px 15px; border-radius: 5px;">← Back to Home</a>
+
+    <h1 id="group-title"></h1>
+
+   
+    
+
+    <!-- Question Submission Form -->
+    <div class="question-form">
+        <h2>Ask a New Question</h2>
+        <form id="questionForm">
+            <textarea id="questionInput" placeholder="Type your question here..." required></textarea>
+            <br>
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+
+    <!-- Question List -->
+    <div class="question-list" id="questionList">
+        <h2>Latest Questions</h2>
+        <!-- Questions will be dynamically added here -->
+    </div>
+</div>
+
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const groupId = params.get("group");
+    
+    async function loadQuestions() {
+      const res = await fetch(`/api/questions/${groupId}`);
+      const questions = await res.json();
+      const questionList = document.getElementById('questionList');
+    
+      questionList.innerHTML = '';
+    
+      for (const q of questions) {
+        const questionItem = document.createElement('div');
+        questionItem.classList.add('question-item');
+        questionItem.innerHTML = `
+          <h3>${q.title}</h3>
+          <div class="divider"></div>
+          <div class="answers" id="answers-${q.id}"></div>
+          <div class="answer-form">
+            <textarea id="answerInput-${q.id}" placeholder="Type your answer here..."></textarea>
+            <button type="button" onclick="submitAnswer(${q.id})">Answer</button>
+          </div>
+        `;
+        questionList.appendChild(questionItem);
+    
+        await loadAnswers(q.id);
+      }
+    }
+    
+    async function loadAnswers(threadId) {
+      const res = await fetch(`/api/answers/${threadId}`);
+      const answers = await res.json();
+      const answersDiv = document.getElementById(`answers-${threadId}`);
+    
+      answersDiv.innerHTML = '';
+    
+      for (const a of answers) {
+        const answerItem = document.createElement('div');
+        answerItem.classList.add('answer-item');
+        answerItem.innerHTML = `
+          <p>${a.content}</p>
+          <div class="vote-buttons" data-answer-id="${a.id}" data-user-vote="${a.user_vote}">
+            <button class="upvote">Upvote</button>
+            <button class="downvote">Downvote</button>
+            <span class="vote-count">${a.votes}</span>
+          </div>
+        `;
+        answersDiv.appendChild(answerItem);
+    
+        const voteButtons = answerItem.querySelector('.vote-buttons');
+        const upvoteBtn = voteButtons.querySelector('.upvote');
+        const downvoteBtn = voteButtons.querySelector('.downvote');
+        const voteCount = voteButtons.querySelector('.vote-count');
+    
+        // Set initial voted highlight
+        if (a.user_vote === 1) upvoteBtn.classList.add('voted');
+        if (a.user_vote === -1) downvoteBtn.classList.add('voted');
+    
+        upvoteBtn.addEventListener('click', () => handleVote(a.id, 1, upvoteBtn, downvoteBtn, voteCount));
+        downvoteBtn.addEventListener('click', () => handleVote(a.id, -1, upvoteBtn, downvoteBtn, voteCount));
+      }
+    }
+    
+    async function handleVote(answerId, delta, upvoteBtn, downvoteBtn, voteCount) {
+        try {
+            const res = await fetch(`/api/answers/${answerId}/vote`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ delta })
+            });
+            if (!res.ok) return alert('Failed to vote.');
+
+            // Find the parent vote-buttons div
+            const voteButtons = upvoteBtn.parentElement;
+            let userVote = parseInt(voteButtons.getAttribute('data-user-vote'), 10) || 0;
+            let currentVotes = parseInt(voteCount.textContent, 10);
+
+            if (userVote === delta) {
+            // Remove current vote
+            userVote = 0;
+            currentVotes -= delta;
+            if (delta === 1) upvoteBtn.classList.remove('voted');
+            else downvoteBtn.classList.remove('voted');
+            } else if (userVote === -delta) {
+            // Switch vote
+            userVote = delta;
+            currentVotes += delta * 2;
+            if (delta === 1) {
+                upvoteBtn.classList.add('voted');
+                downvoteBtn.classList.remove('voted');
+            } else {
+                downvoteBtn.classList.add('voted');
+                upvoteBtn.classList.remove('voted');
+            }
+            } else {
+            // New vote
+            userVote = delta;
+            currentVotes += delta;
+            if (delta === 1) upvoteBtn.classList.add('voted');
+            else downvoteBtn.classList.add('voted');
+            }
+
+            // Save updated vote locally
+            voteButtons.setAttribute('data-user-vote', userVote);
+            voteCount.textContent = currentVotes;
+        } catch (err) {
+            console.error('Vote error:', err);
+            alert('Failed to vote.');
+        }
+        }
+
+    
+    async function submitQuestion(event) {
+      event.preventDefault();
+      const questionInput = document.getElementById('questionInput');
+      const questionText = questionInput.value.trim();
+    
+      if (questionText) {
+        await fetch('/api/questions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ groupId, title: questionText })
+        });
+        questionInput.value = '';
+        loadQuestions();
+      }
+    }
+    
+    async function submitAnswer(threadId) {
+      const answerInput = document.getElementById(`answerInput-${threadId}`);
+      const answerText = answerInput.value.trim();
+    
+      if (answerText) {
+        await fetch('/api/answers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ threadId, content: answerText })
+        });
+        answerInput.value = '';
+        loadAnswers(threadId);
+      }
+    }
+    
+    document.getElementById('questionForm').addEventListener('submit', submitQuestion);
+    
+    if (groupId) {
+      document.getElementById("back-link").href = `/main?group=${groupId}`;
+    
+      fetch(`/api/group/${groupId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.name) {
+          document.getElementById("group-title").textContent = `${data.name} Discussion Board`;
+        }
+      });
+    
+      loadQuestions();
+    }
+    </script>
+    
+
+
+</body>
+</html>
